@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Planta Técnica Interativa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<header>Planta Técnica Interativa</header>
+
+<div id="summary">
+  <h4>Resumo Técnico</h4>
+  <table id="summaryTable"></table>
+</div>
+
+<div id="panel">
+  <h4>Ponto Técnico</h4>
+  <select id="type">
+    <option value="CFTV">CFTV</option>
+    <option value="Fibra">Fibra Óptica</option>
+    <option value="UTP">Cabo UTP</option>
+    <option value="Rack">Rack / Quadro</option>
+  </select>
+  <textarea id="note" rows="4" placeholder="Anotação técnica..."></textarea>
+  <button id="saveBtn">Salvar</button>
+  <button id="deleteBtn" style="background:#ff4444">Excluir</button>
+</div>
+
+<div id="controls">
+  <button id="exportBtn">Salvar Projeto</button>
+  <input type="file" id="importFile" accept=".json">
+</div>
+
+<script type="module">
+import * as THREE from "https://unpkg.com/three@0.158.0/build/three.module.js";
+
+/* ===== SCENE ===== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+
+/* ===== CAMERA ===== */
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 100);
+let radius=8, theta=Math.PI/4, phi=Math.PI/3;
+const target=new THREE.Vector3();
+
+/* ===== RENDER ===== */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,1));
+
+/* ===== PLANTA ===== */
+let floor;
+new THREE.TextureLoader().load("planta.jpg", tex=>{
+  const h=4, w=h*(tex.image.width/tex.image.height);
+  floor=new THREE.Mesh(
+    new THREE.PlaneGeometry(w,h),
+    new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide})
+  );
+  floor.rotation.x=-Math.PI/2;
+  scene.add(floor);
+});
+
+/* ===== CAMERA UPDATE ===== */
+function updateCamera(){
+  camera.position.set(
+    target.x+radius*Math.sin(phi)*Math.cos(theta),
+    target.y+radius*Math.cos(phi),
+    target.z+radius*Math.sin(phi)*Math.sin(theta)
+  );
+  camera.lookAt(target);
+}
+updateCamera();
+
+/* ===== CONTROLS ===== */
+let rotating=false, panning=false, lx=0, ly=0;
+renderer.domElement.oncontextmenu=e=>e.preventDefault();
+
+renderer.domElement.onmousedown=e=>{
+  rotating=e.button===0;
+  panning=e.button===2;
+  lx=e.clientX; ly=e.clientY;
+};
+
+window.onmouseup=()=>{ rotating=false; panning=false; };
+
+window.onmousemove=e=>{
+  if(rotating){
+    theta+=(e.clientX-lx)*0.005;
+    phi+=(e.clientY-ly)*0.005;
+  }
+  if(panning){
+    target.x-=(e.clientX-lx)*0.01;
+    target.z+=(e.clientY-ly)*0.01;
+  }
+  phi=Math.max(0.3,Math.min(Math.PI-0.3,phi));
+  lx=e.clientX; ly=e.clientY;
+  updateCamera();
+};
+
+window.onwheel = e => {
+  radius += e.deltaY * 0.01;
+
+  const MIN_ZOOM = 2;   // mais perto
+  const MAX_ZOOM = 30;  // mais longe
+
+  radius = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, radius));
+
+  updateCamera();
+};
+
+/* ===== TOUCH SUPPORT ===== */
+
+renderer.domElement.addEventListener("touchstart", e => {
+  if (e.touches.length === 1) {
+    rotating = true;
+    lx = e.touches[0].clientX;
+    ly = e.touches[0].clientY;
+  }
+  if (e.touches.length === 2) {
+    panning = true;
+  }
+});
+
+renderer.domElement.addEventListener("touchmove", e => {
+  if (e.touches.length === 1 && rotating) {
+    theta += (e.touches[0].clientX - lx) * 0.005;
+    phi += (e.touches[0].clientY - ly) * 0.005;
+  }
+
+  lx = e.touches[0].clientX;
+  ly = e.touches[0].clientY;
+
+  phi = Math.max(0.3, Math.min(Math.PI - 0.3, phi));
+  updateCamera();
+});
+
+renderer.domElement.addEventListener("touchend", () => {
+  rotating = false;
+  panning = false;
+});
+/* ===== HOTSPOTS ===== */
+const raycaster=new THREE.Raycaster();
+const mouse=new THREE.Vector2();
+const points=[];
+let selectedPoint=null;
+
+const COLORS={
+  CFTV:0xff3333,
+  Fibra:0x00ffcc,
+  UTP:0xffff00,
+  Rack:0x00aaff
+};
+
+function createPoint(pos,data={}){
+  const mesh=new THREE.Mesh(
+    new THREE.CircleGeometry(0.08,16),
+    new THREE.MeshBasicMaterial({color:COLORS[data.type||"CFTV"]})
+  );
+  mesh.rotation.x=-Math.PI/2;
+  mesh.position.copy(pos);
+  mesh.userData={
+    type:data.type||"CFTV",
+    note:data.note||""
+  };
+  scene.add(mesh);
+  points.push(mesh);
+  updateSummary();
+  return mesh;
+}
+
+function intersect(event,objects){
+  mouse.x=(event.clientX/innerWidth)*2-1;
+  mouse.y=-(event.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  return raycaster.intersectObjects(objects);
+}
+
+/* ===== DOUBLE CLICK / DOUBLE TAP ===== */
+
+function handleDoubleClick(clientX, clientY){
+  if(!floor) return;
+
+  const fakeEvent = {
+    clientX,
+    clientY
+  };
+
+  const hitPoint = intersect(fakeEvent, points);
+  if(hitPoint.length){
+    selectedPoint = hitPoint[0].object;
+    openPanel();
+    return;
+  }
+
+  const hitFloor = intersect(fakeEvent, [floor]);
+  if(hitFloor.length){
+    selectedPoint = createPoint(hitFloor[0].point);
+    openPanel();
+  }
+}
+
+/* DESKTOP */
+renderer.domElement.addEventListener("dblclick", e => {
+  handleDoubleClick(e.clientX, e.clientY);
+});
+
+/* MOBILE */
+let lastTap = 0;
+
+renderer.domElement.addEventListener("touchend", e => {
+
+  const currentTime = new Date().getTime();
+  const tapLength = currentTime - lastTap;
+
+  if (tapLength < 300 && tapLength > 0) {
+    const touch = e.changedTouches[0];
+    handleDoubleClick(touch.clientX, touch.clientY);
+  }
+
+  lastTap = currentTime;
+
+});
+
+/* ===== PANEL ===== */
+const panel=document.getElementById("panel");
+const typeInput=document.getElementById("type");
+const noteInput=document.getElementById("note");
+
+function openPanel(){
+  panel.style.display="block";
+  typeInput.value=selectedPoint.userData.type;
+  noteInput.value=selectedPoint.userData.note;
+}
+
+document.getElementById("saveBtn").onclick=()=>{
+  selectedPoint.userData.type=typeInput.value;
+  selectedPoint.userData.note=noteInput.value;
+  selectedPoint.material.color.set(COLORS[typeInput.value]);
+  updateSummary();
+  panel.style.display="none";
+};
+
+document.getElementById("deleteBtn").onclick=()=>{
+  scene.remove(selectedPoint);
+  points.splice(points.indexOf(selectedPoint),1);
+  selectedPoint=null;
+  updateSummary();
+  panel.style.display="none";
+};
+
+/* ===== SUMMARY ===== */
+function updateSummary(){
+  const table=document.getElementById("summaryTable");
+  table.innerHTML="";
+  const count={};
+
+  points.forEach(p=>{
+    count[p.userData.type]=(count[p.userData.type]||0)+1;
+  });
+
+  Object.keys(COLORS).forEach(type=>{
+    if(!count[type]) return;
+    table.innerHTML+=`
+      <tr>
+        <td>
+          <span style="display:inline-block;width:12px;height:12px;
+          background:#${COLORS[type].toString(16).padStart(6,"0")}"></span>
+          ${type}
+        </td>
+        <td style="text-align:right">${count[type]}</td>
+      </tr>
+    `;
+  });
+}
+
+/* ===== EXPORT / IMPORT ===== */
+document.getElementById("exportBtn").onclick=()=>{
+  const data=points.map(p=>({
+    type:p.userData.type,
+    note:p.userData.note,
+    position:{x:p.position.x,y:p.position.y,z:p.position.z}
+  }));
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="planta_tecnica.json";
+  a.click();
+};
+
+document.getElementById("importFile").onchange=e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+
+  const reader=new FileReader();
+  reader.onload=()=>{
+    points.forEach(p=>scene.remove(p));
+    points.length=0;
+
+    JSON.parse(reader.result).forEach(d=>{
+      createPoint(new THREE.Vector3(d.position.x,d.position.y,d.position.z),d);
+    });
+  };
+  reader.readAsText(file);
+};
+
+/* ===== LOOP ===== */
+function animate(){
+  requestAnimationFrame(animate);
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,171 @@
+body { margin:0; overflow:hidden; background:#111; font-family:Arial; }
+
+header {
+  position:absolute; top:0; width:100%;
+  padding:12px; text-align:center;
+  background:rgba(0,0,0,.7); color:#fff; z-index:10;
+}
+
+#panel, #summary {
+  position:absolute; background:rgba(0,0,0,.9);
+  color:#fff; padding:10px; border-radius:8px;
+  z-index:20;
+}
+
+#panel { right:15px; top:70px; width:260px; display:none; }
+#summary { left:15px; top:70px; width:240px; }
+
+#panel select, #panel textarea, #panel button {
+  width:100%; margin-bottom:6px;
+}
+
+#summary table { width:100%; font-size:14px; }
+
+#controls {
+  position:absolute; left:15px; bottom:15px;
+  z-index:30;
+}
+#controls button { padding:8px 12px; margin-right:6px; }
+
+/* css/style.css */
+
+/* ======================
+   VARIÁVEIS DO TEMA
+====================== */
+:root {
+  --bg-main: #080808;
+  --bg-panel: rgba(20, 25, 35, 0.95);
+  --bg-soft: #1b2230;
+  --primary: #00c2ff;
+  --danger: #ff4d4d;
+  --success: #4caf50;
+  --text-main: #ffffff;
+  --text-muted: #9aa4b2;
+  --radius: 10px;
+  --blur: blur(10px);
+}
+
+/* ======================
+   BASE
+====================== */
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(circle at top, #121826, #0b0f16);
+  color: var(--text-main);
+}
+
+/* ======================
+   HEADER
+====================== */
+header {
+  position: fixed;
+  top: 0;
+  width: 100%;
+  padding: 14px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  background: linear-gradient(
+    to right,
+    rgba(0,194,255,.15),
+    rgba(0,0,0,.6),
+    rgba(0,194,255,.15)
+  );
+  backdrop-filter: var(--blur);
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  z-index: 10;
+}
+
+/* ======================
+   PAINÉIS
+====================== */
+#panel,
+#summary {
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 40px rgba(0,0,0,.4);
+  border: 1px solid rgba(255,255,255,.08);
+  backdrop-filter: var(--blur);
+}
+
+/* ======================
+   BOTÕES
+====================== */
+button {
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0,0,0,.4);
+}
+
+/* ======================
+   RESPONSIVO MOBILE
+====================== */
+@media (max-width: 768px) {
+
+  header {
+    font-size: 16px;
+    padding: 10px;
+  }
+
+  /* Canvas ocupa tela inteira */
+  canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Painel vira drawer inferior */
+  #panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    border-radius: 15px 15px 0 0;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  /* Summary vira botão flutuante */
+  #summary {
+    top: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 80px;
+    width: 90%;
+    max-height: 50vh;
+    overflow-y: auto;
+    display: none;
+  }
+
+  #controls {
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 95%;
+    text-align: center;
+  }
+
+  #controls button {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+
+  #controls input {
+    width: 100%;
+  }
+
+}
